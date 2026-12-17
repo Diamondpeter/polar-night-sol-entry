@@ -119,6 +119,10 @@ await runBars({
         l: Number(bar.l) / scale,
         c: Number(bar.c) / scale,
       };
+      // A malformed bar (non-finite or non-positive) would poison every
+      // channel/ATR/vol window it enters; drop it instead of storing it.
+      if (![candle.o, candle.h, candle.l, candle.c].every((v) => Number.isFinite(v) && v > 0)) continue;
+      if (candle.h < candle.l) continue;
       const list = history.get(bar.symbol) ?? [];
       list.push(candle);
       if (list.length > 96) list.splice(0, list.length - 96);
@@ -165,6 +169,7 @@ await runBars({
 
     const equity = Number(state.equity) / 1e6;
     let cashLeft = Number(state.cash) / 1e6;
+    if (!Number.isFinite(equity) || !Number.isFinite(cashLeft) || equity <= 0 || cashLeft <= 0) return orders;
     for (const signal of signals.slice(0, slots)) {
       // Inverse-ATR sizing: risk a fixed equity fraction per ATR of move.
       const atrPct = signal.atrNow / signal.price;
